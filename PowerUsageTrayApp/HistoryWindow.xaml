@@ -1,0 +1,29 @@
+﻿<Window x:Class="PowerUsageTrayApp.HistoryWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:lvc="clr-namespace:LiveCharts.Wpf;assembly=LiveCharts.Wpf"
+        Title="Historical Data"
+        Height="400" Width="600"
+        WindowStartupLocation="CenterScreen">
+
+    <Grid>
+        <StackPanel>
+            <TextBlock Text="Historical Energy Usage" FontSize="18" FontWeight="Bold" Margin="10" />
+
+            <!-- 📊 LiveCharts Graph -->
+            <lvc:CartesianChart x:Name="EnergyChart" Height="250">
+                <lvc:CartesianChart.Series>
+                    <lvc:LineSeries Title="Charging Energy" Values="{Binding ChargingValues}" Stroke="Blue"/>
+                    <lvc:LineSeries Title="Wasted Energy" Values="{Binding WastedValues}" Stroke="Red"/>
+                    <lvc:LineSeries Title="Carbon Emission" Values="{Binding CarbonValues}" Stroke="Green"/>
+                </lvc:CartesianChart.Series>
+                <lvc:CartesianChart.AxisX>
+                    <lvc:Axis Title="Date" Labels="{Binding XLabels}" />
+                </lvc:CartesianChart.AxisX>
+            </lvc:CartesianChart>
+
+            <!-- Clear History Button -->
+            <Button Content="Clear History" Click="ClearHistory_Click" Margin="10"/>
+        </StackPanel>
+    </Grid>
+</Window>
