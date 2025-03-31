@@ -12,6 +12,9 @@ C:\Users\sandrex\source\repos\PowerUsageTraySolution\PowerUsageTrayApp\bin\Debug
 C:\Users\sandrex\source\repos\PowerUsageTraySolution\PowerUsageTrayApp\bin\Debug\net8.0-windows\OxyPlot.dll
 C:\Users\sandrex\source\repos\PowerUsageTraySolution\PowerUsageTrayApp\bin\Debug\net8.0-windows\OxyPlot.Wpf.dll
 C:\Users\sandrex\source\repos\PowerUsageTraySolution\PowerUsageTrayApp\bin\Debug\net8.0-windows\OxyPlot.Wpf.Shared.dll
+C:\Users\sandrex\source\repos\PowerUsageTraySolution\PowerUsageTrayApp\bin\Debug\net8.0-windows\System.CodeDom.dll
+C:\Users\sandrex\source\repos\PowerUsageTraySolution\PowerUsageTrayApp\bin\Debug\net8.0-windows\System.Management.dll
+C:\Users\sandrex\source\repos\PowerUsageTraySolution\PowerUsageTrayApp\bin\Debug\net8.0-windows\runtimes\win\lib\net8.0\System.Management.dll
 C:\Users\sandrex\source\repos\PowerUsageTraySolution\PowerUsageTrayApp\obj\Debug\net8.0-windows\PowerUsageTrayApp.csproj.AssemblyReference.cache
 C:\Users\sandrex\source\repos\PowerUsageTraySolution\PowerUsageTrayApp\obj\Debug\net8.0-windows\HistoryWindow.baml
 C:\Users\sandrex\source\repos\PowerUsageTraySolution\PowerUsageTrayApp\obj\Debug\net8.0-windows\MainWindow.baml
@@ -25,12 +28,10 @@ C:\Users\sandrex\source\repos\PowerUsageTraySolution\PowerUsageTrayApp\obj\Debug
 C:\Users\sandrex\source\repos\PowerUsageTraySolution\PowerUsageTrayApp\obj\Debug\net8.0-windows\PowerUsageTrayApp.AssemblyInfoInputs.cache
 C:\Users\sandrex\source\repos\PowerUsageTraySolution\PowerUsageTrayApp\obj\Debug\net8.0-windows\PowerUsageTrayApp.AssemblyInfo.cs
 C:\Users\sandrex\source\repos\PowerUsageTraySolution\PowerUsageTrayApp\obj\Debug\net8.0-windows\PowerUsageTrayApp.csproj.CoreCompileInputs.cache
+C:\Users\sandrex\source\repos\PowerUsageTraySolution\PowerUsageTrayApp\obj\Debug\net8.0-windows\PowerUsageTrayApp.sourcelink.json
 C:\Users\sandrex\source\repos\PowerUsageTraySolution\PowerUsageTrayApp\obj\Debug\net8.0-windows\PowerUsa.E3D34ED0.Up2Date
 C:\Users\sandrex\source\repos\PowerUsageTraySolution\PowerUsageTrayApp\obj\Debug\net8.0-windows\PowerUsageTrayApp.dll
 C:\Users\sandrex\source\repos\PowerUsageTraySolution\PowerUsageTrayApp\obj\Debug\net8.0-windows\refint\PowerUsageTrayApp.dll
 C:\Users\sandrex\source\repos\PowerUsageTraySolution\PowerUsageTrayApp\obj\Debug\net8.0-windows\PowerUsageTrayApp.pdb
 C:\Users\sandrex\source\repos\PowerUsageTraySolution\PowerUsageTrayApp\obj\Debug\net8.0-windows\PowerUsageTrayApp.genruntimeconfig.cache
 C:\Users\sandrex\source\repos\PowerUsageTraySolution\PowerUsageTrayApp\obj\Debug\net8.0-windows\ref\PowerUsageTrayApp.dll
-C:\Users\sandrex\source\repos\PowerUsageTraySolution\PowerUsageTrayApp\bin\Debug\net8.0-windows\System.CodeDom.dll
-C:\Users\sandrex\source\repos\PowerUsageTraySolution\PowerUsageTrayApp\bin\Debug\net8.0-windows\System.Management.dll
-C:\Users\sandrex\source\repos\PowerUsageTraySolution\PowerUsageTrayApp\bin\Debug\net8.0-windows\runtimes\win\lib\net8.0\System.Management.dll

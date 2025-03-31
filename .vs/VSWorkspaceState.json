@@ -1,7 +1,8 @@
 {
   "ExpandedNodes": [
     "",
-    "\\PowerUsageTrayApp"
+    "\\PowerUsageTrayApp",
+    "\\PowerUsageTrayApp\\Resources"
   ],
   "SelectedNode": "\\PowerUsageTraySolution.sln",
   "PreviewInSolutionExplorer": false

@@ -11,8 +11,10 @@
 
   <ItemGroup>
     <None Remove="Resources\dead-wood.ico" />
+    <None Remove="Resources\leaf.png" />
     <None Remove="Resources\tree-dancing.gif" />
     <None Remove="Resources\tree.ico" />
+    <None Remove="Resources\tree_image.png" />
   </ItemGroup>
 
   <ItemGroup>
@@ -35,6 +37,15 @@
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
     <PackageReference Include="OxyPlot.WPF" Version="2.2.0" />
     <PackageReference Include="System.Management" Version="9.0.3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Resources\leaf.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
+    <Resource Include="Resources\tree_image.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Resource>
   </ItemGroup>
 
 </Project>

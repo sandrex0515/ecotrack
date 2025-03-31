@@ -1,32 +1,129 @@
 ﻿<Window x:Class="PowerUsageTrayApp.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Power Usage Warning" Height="180" Width="320"
-        WindowStartupLocation="Manual" AllowsTransparency="True" Background="Transparent"
+        Title="Power Usage Warning" Height="450" Width="390"
+        WindowStartupLocation="Manual" 
         WindowStyle="None" Topmost="True" Loaded="Window_Loaded">
 
-    <Border Background="White" CornerRadius="10" Padding="10" BorderBrush="Black" BorderThickness="1">
-        <StackPanel Orientation="Vertical" HorizontalAlignment="Center">
+    <Grid Margin="-17,0,0,0">
 
-            <!-- Warning Message -->
-            <TextBlock Text="Your charger is still plugged in! This wastes energy and increases carbon emissions." 
-                       TextWrapping="Wrap" FontSize="14" FontWeight="Bold" Foreground="Red"
-                       HorizontalAlignment="Center" TextAlignment="Center" Margin="5"/>
+        <!-- Background with Dark Overlay -->
+        <Grid>
+            <Image Source="pack://application:,,,/PowerUsageTrayApp;component/Resources/tree_image.png"
+                   Stretch="UniformToFill" Panel.ZIndex="-2" />
+            <Rectangle Fill="#66000000" Panel.ZIndex="-1"/>
+            <!-- Darker overlay for better contrast -->
+        </Grid>
 
-            <!-- Additional Warning -->
-            <TextBlock Text="If you do not unplug, this notification will continue popping up!" 
-                       TextWrapping="Wrap" FontSize="12" FontWeight="SemiBold" Foreground="DarkRed"
-                       HorizontalAlignment="Center" TextAlignment="Center" Margin="5"/>
+        <!-- Falling Leaves Animation -->
+        <Canvas x:Name="LeafCanvas" Background="Transparent" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+            <Image x:Name="Leaf1" Source="pack://application:,,,/Resources/leaf.png" Width="35" Height="35" Opacity="0.9"/>
+            <Image x:Name="Leaf2" Source="pack://application:,,,/Resources/leaf.png" Width="28" Height="28" Opacity="0.75"/>
+            <Image x:Name="Leaf3" Source="pack://application:,,,/Resources/leaf.png" Width="22" Height="22" Opacity="0.6"/>
+        </Canvas>
 
-            <!-- Progress Bar -->
-            <ProgressBar x:Name="AutoCloseProgressBar" Width="250" Height="10" Minimum="0" Maximum="100"
-                         Margin="5" />
+        <!-- Main Content -->
+        <Border CornerRadius="15" Padding="15" BorderBrush="Transparent" BorderThickness="1" Margin="10,-10,3,10">
+            <StackPanel Orientation="Vertical" HorizontalAlignment="Center" VerticalAlignment="Center" Height="412" Width="431">
 
-            <!-- More Information Button -->
-            <Button Content="To learn more, check your historical data"
-                    Width="280" Height="30" Margin="5"
-                    Click="MoreInfoButton_Click"/>
+                <!-- Title -->
+                <TextBlock Text="⚡ Unplug Your Charger to Save Energy!" 
+                           TextWrapping="Wrap" FontSize="20" FontWeight="Bold" Foreground="#FAFAFA"
+                           HorizontalAlignment="Center" TextAlignment="Center" Margin="10" Width="294" />
+                <!-- Effect="{DynamicResource GlowEffect}" 
+                           />
+                    -->
 
-        </StackPanel>
-    </Border>
+                <!-- Information -->
+                <TextBlock Text="Leaving your charger plugged in wastes energy and contributes to unnecessary CO₂ emissions." 
+                           TextWrapping="Wrap" FontSize="16" FontWeight="SemiBold" Foreground="#FAFAFA"
+                           HorizontalAlignment="Center" TextAlignment="Center" Margin="5" Width="348"/>
+
+                <!-- Dynamic Data -->
+                <TextBlock x:Name="PowerConsumptionText" Text="🔋 Energy Used: Calculating..." 
+                           FontSize="15" FontWeight="SemiBold" Foreground="#FAFAFA" HorizontalAlignment="Center" Margin="5"/>
+                <TextBlock x:Name="CarbonEmissionText" Text="🌍 CO₂ Emissions: Calculating..." 
+                           FontSize="15" FontWeight="SemiBold" Foreground="#FAFAFA" HorizontalAlignment="Center" Margin="5"/>
+                <TextBlock x:Name="WastedEnergyText" Text="⚠️ Wasted Energy: Calculating..." 
+                           FontSize="15" FontWeight="SemiBold" Foreground="#FAFAFA" HorizontalAlignment="Center" Margin="5"/>
+                <TextBlock x:Name="CarbonEmissionFromWastedEnergyText" Text="🌱 Environmental Impact: Calculating..." 
+                           FontSize="15" FontWeight="SemiBold" Foreground="#FAFAFA" HorizontalAlignment="Center" Margin="5"/>
+
+                <!-- Real-world comparisons -->
+                <TextBlock Text="This waste equals:" 
+                           FontSize="16" FontWeight="Bold" Foreground="#FAFAFA"
+                           HorizontalAlignment="Center" Margin="10,15,10,5"/>
+
+                <TextBlock x:Name="CarbonEmissionCarEquivalent" Text="🚗 Emissions from driving X km" 
+                           FontSize="15" FontWeight="SemiBold" Foreground="#FAFAFA" HorizontalAlignment="Center" Margin="5"/>
+                <TextBlock x:Name="CarbonEmissionSmartphoneEquivalent" Text="📱 Charging X smartphones" 
+                           FontSize="15" FontWeight="SemiBold" Foreground="#FAFAFA" HorizontalAlignment="Center" Margin="5"/>
+                <TextBlock x:Name="CarbonEmissionLightBulbEquivalent" Text="💡 Powering a light bulb for X hours" 
+                           FontSize="15" FontWeight="SemiBold" Foreground="#FAFAFA" HorizontalAlignment="Center" Margin="5"/>
+                <Button Content="📊 Learn More About Your Power Usage"
+                        Width="324" Height="40" 
+                        FontSize="15" FontWeight="Bold" Foreground="White"
+                        BorderThickness="0"
+                        Click="MoreInfoButton_Click" RenderTransformOrigin="0.5,0.5">
+                    <Button.RenderTransform>
+                        <TransformGroup>
+                            <ScaleTransform/>
+                            <SkewTransform AngleY="0.69"/>
+                            <RotateTransform Angle="-0.653"/>
+                            <TranslateTransform Y="1.686"/>
+                        </TransformGroup>
+                    </Button.RenderTransform>
+                    <Button.Background>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                            <GradientStop Color="#4CAF50" Offset="0.0"/>
+                            <GradientStop Color="#66BB6A" Offset="1.0"/>
+                        </LinearGradientBrush>
+                    </Button.Background>
+                    <Button.Style>
+                        <Style TargetType="{x:Type Button}">
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="{x:Type Button}">
+                                        <Border Background="{TemplateBinding Background}" CornerRadius="10" Padding="10">
+                                            <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                                        </Border>
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
+                            <Setter Property="Effect">
+                                <Setter.Value>
+                                    <DropShadowEffect Color="Black" BlurRadius="8" Opacity="0.5"/>
+                                </Setter.Value>
+                            </Setter>
+                            <Style.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter Property="Background">
+                                        <Setter.Value>
+                                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                                <GradientStop Color="#66BB6A" Offset="0.0"/>
+                                                <GradientStop Color="#81C784" Offset="1.0"/>
+                                            </LinearGradientBrush>
+                                        </Setter.Value>
+                                    </Setter>
+                                </Trigger>
+                                <Trigger Property="IsPressed" Value="True">
+                                    <Setter Property="Background">
+                                        <Setter.Value>
+                                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                                <GradientStop Color="#388E3C" Offset="0.0"/>
+                                                <GradientStop Color="#2E7D32" Offset="1.0"/>
+                                            </LinearGradientBrush>
+                                        </Setter.Value>
+                                    </Setter>
+                                </Trigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
+
+                <!-- Button with Gradient -->
+
+            </StackPanel>
+        </Border>
+    </Grid>
 </Window>
