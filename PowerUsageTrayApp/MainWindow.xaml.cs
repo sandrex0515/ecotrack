@@ -11,14 +11,26 @@ namespace PowerUsageTrayApp
 {
     public partial class MainWindow : Window
     {
-        private DispatcherTimer autoCloseTimer;
-        private const int AutoCloseSeconds = 15;
+        private DispatcherTimer showTimer;
+        private DispatcherTimer hideTimer;
         private bool isShowing = false;
         private Random _random = new Random(); // ✅ Declare _random at the class level
 
         public MainWindow()
         {
             InitializeComponent();
+
+            // Timer to show the window every 1 minute
+            showTimer = new DispatcherTimer();
+            showTimer.Interval = TimeSpan.FromSeconds(10); // Show every 1 minute
+            showTimer.Tick += (s, e) => ShowWindow();
+
+            // Timer to hide the window after 30 seconds
+            hideTimer = new DispatcherTimer();
+            hideTimer.Interval = TimeSpan.FromSeconds(30); // Hide after 30 seconds
+            hideTimer.Tick += (s, e) => HideWindow();
+
+            showTimer.Start(); // Start the automatic popup behavior
         }
 
         private void Window_Loaded(object sender, RoutedEventArgs e)
@@ -135,6 +147,18 @@ namespace PowerUsageTrayApp
             {
                 System.Windows.Forms.MessageBox.Show("Failed to fetch data: " + ex.Message);
             }
+        }
+        private void ShowWindow()
+        {
+            this.Show();
+            AnimateWindowIn();  // Optional: Add fade-in animation
+            hideTimer.Start();  // Start the hide timer
+        }
+
+        private void HideWindow()
+        {
+            AnimateWindowOut(); // Optional: Add fade-out animation
+            hideTimer.Stop();   // Stop the hide timer after hiding
         }
     }
 }

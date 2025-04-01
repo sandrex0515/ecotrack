@@ -50,21 +50,23 @@ namespace PowerUsageTrayApp
 
             LoadLastRecordedDate();
 
-            switchIconTimer = new System.Timers.Timer(10000);
+            switchIconTimer = new System.Timers.Timer(1000);
             switchIconTimer.Elapsed += SwitchIcon;
             switchIconTimer.Start();
         }
 
         private static void SwitchIcon(object sender, ElapsedEventArgs e)
         {
-            PowerStatus powerStatus = SystemInformation.PowerStatus;
-            bool isPluggedIn = powerStatus.PowerLineStatus == PowerLineStatus.Online;
-            bool hasBattery = powerStatus.BatteryChargeStatus.HasFlag(BatteryChargeStatus.NoSystemBattery);
 
             double chargingEnergy;
             double wastedEnergy;
 
-            if (!hasBattery && isPluggedIn)
+            PowerStatus powerStatus = SystemInformation.PowerStatus;
+            bool isPluggedIn = powerStatus.PowerLineStatus == PowerLineStatus.Online;
+            bool isFullyCharged = powerStatus.BatteryChargeStatus.HasFlag(BatteryChargeStatus.High);
+            bool hasBattery = powerStatus.BatteryChargeStatus.HasFlag(BatteryChargeStatus.NoSystemBattery);
+
+            if (hasBattery && isFullyCharged && isPluggedIn)
             {
                 chargingEnergy = GetChargingEnergy();
                 wastedEnergy = GetWastedEnergy();
@@ -94,14 +96,18 @@ namespace PowerUsageTrayApp
 
             System.Windows.Application.Current.Dispatcher.Invoke(() =>
             {
-                isWarningIcon = !isWarningIcon;
-                trayIcon.Icon = isWarningIcon ? warningIcon : normalIcon;
-
-                if (isWarningIcon)
+                if (hasBattery && isFullyCharged && isPluggedIn)
+                {
+                    trayIcon.Icon = warningIcon; // Show warning icon if still charging at 100%
                     App.OpenMainWindow();
+                }
                 else
+                {
+                    trayIcon.Icon = normalIcon; // Reset when unplugged or not fully charged
                     App.HideMainWindow();
+                }
             });
+
         }
 
         private static double EstimatePCPowerUsage()
