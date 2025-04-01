@@ -25,9 +25,6 @@
                     <lvc:Axis Title="Energy (kWh) / Carbon (kg CO₂)" />
                 </lvc:CartesianChart.AxisY>
             </lvc:CartesianChart>
-
-            <!-- Clear History Button -->
-            <Button Content="Clear History" Click="ClearHistory_Click" Margin="10"/>
         </StackPanel>
     </Grid>
 </Window>

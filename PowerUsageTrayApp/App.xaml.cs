@@ -17,8 +17,8 @@ namespace PowerUsageTrayApp
             // Initialize tray icon through TrayIconManager
             TrayIconManager.InitializeTrayIcon();
 
-            // Start checking power status every 10 minutes
-            _powerCheckTimer = new System.Timers.Timer(600000);
+            // Start checking power status every 10 secs
+            _powerCheckTimer = new System.Timers.Timer(10000);
             _powerCheckTimer.Elapsed += CheckPowerStatus;
             _powerCheckTimer.Start();
 
@@ -46,6 +46,9 @@ namespace PowerUsageTrayApp
                     TrayIconManager.ShowNotification("Unplug Charger", "Your laptop is fully charged. Unplug the charger to save energy.");
                 }
             }
+
+            // Call the SwitchIcon method to update the tray icon based on the power status
+            TrayIconManager.SwitchIcon(null, null);
 
             _lastPluggedState = isPluggedIn;
         }

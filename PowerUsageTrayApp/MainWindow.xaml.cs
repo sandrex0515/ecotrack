@@ -22,7 +22,7 @@ namespace PowerUsageTrayApp
 
             // Timer to show the window every 1 minute
             showTimer = new DispatcherTimer();
-            showTimer.Interval = TimeSpan.FromSeconds(10); // Show every 1 minute
+            showTimer.Interval = TimeSpan.FromSeconds(35); // Show every 1 minute
             showTimer.Tick += (s, e) => ShowWindow();
 
             // Timer to hide the window after 30 seconds

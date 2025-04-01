@@ -50,12 +50,12 @@ namespace PowerUsageTrayApp
 
             LoadLastRecordedDate();
 
-            switchIconTimer = new System.Timers.Timer(1000);
+            switchIconTimer = new System.Timers.Timer(30000);
             switchIconTimer.Elapsed += SwitchIcon;
             switchIconTimer.Start();
         }
 
-        private static void SwitchIcon(object sender, ElapsedEventArgs e)
+        public static void SwitchIcon(object sender, ElapsedEventArgs e)
         {
 
             double chargingEnergy;
@@ -238,7 +238,7 @@ namespace PowerUsageTrayApp
 
         public static void ShowNotification(string title, string message)
         {
-            trayIcon?.ShowBalloonTip(5000, title, message, ToolTipIcon.Info);
+            trayIcon?.ShowBalloonTip(5000, "EcoFootprint Desk", message, ToolTipIcon.Info);
         }
 
         private static void LoadLastRecordedDate()
