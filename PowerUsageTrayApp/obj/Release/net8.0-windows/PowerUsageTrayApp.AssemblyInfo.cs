@@ -14,7 +14,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("PowerUsageTrayApp")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Release")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+b6ba076194a05d5c9f66f59c6c95cc824f495a07")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+5b5a702c7bf10983d6040ae41ed3e3f0bc09e444")]
 [assembly: System.Reflection.AssemblyProductAttribute("PowerUsageTrayApp")]
 [assembly: System.Reflection.AssemblyTitleAttribute("PowerUsageTrayApp")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

@@ -62,12 +62,37 @@ namespace PowerUsageTrayApp
                 CarbonWastedValues = new ChartValues<double>(groupedData.Select(g => Math.Round(g.TotalCarbonWasted, 2)));
                 CarbonChargingValues = new ChartValues<double>(groupedData.Select(g => Math.Round(g.TotalCarbonCharging, 2)));
 
+                // Generate Report for Wasted Energy
+                double totalWastedEnergy = groupedData.Sum(g => g.TotalWastedEnergy);
+                double totalChargingEnergy = groupedData.Sum(g => g.TotalChargingEnergy);
+                string reportMessage = GetReport(totalWastedEnergy, totalChargingEnergy);
+
+                // Display the Report
+                ReportText.Text = reportMessage;
+
                 // Bind Data to UI
                 DataContext = this;
             }
             catch (Exception ex)
             {
                 System.Windows.MessageBox.Show($"Error loading data: {ex.Message}", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        private string GetReport(double totalWastedEnergy, double totalChargingEnergy)
+        {
+
+            if (totalWastedEnergy < 2)
+            {
+                return $"Your wasted energy is relatively low ({totalWastedEnergy:F2} kW). Keep unplugging the laptop charger when fully charged to save energy and reduce CO2";
+            }
+            else if (totalWastedEnergy < 5)
+            {
+                return $"Your wasted energy is moderate ({totalWastedEnergy:F2} kW). Consider unplugging the laptop charger to save energy and reduce CO2.";
+            }
+            else
+            {
+                return $"Your wasted energy is high ({totalWastedEnergy:F2} kW). It's a good idea to unplug the laptop charger to save energy and reduce CO2";
             }
         }
 
