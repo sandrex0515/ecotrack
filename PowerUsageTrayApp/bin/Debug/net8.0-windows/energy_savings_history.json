@@ -1,0 +1,17 @@
+[
+  {
+    "Timestamp": "2026-03-29T22:42:44.2422677+08:00",
+    "AppsClosedCount": 7,
+    "EstimatedEnergySavedWh": 140.0,
+    "EstimatedCarbonSavedGrams": 58.800000000000004,
+    "ClosedApps": [
+      "ApplicationFrameHost",
+      "brave",
+      "CalculatorApp",
+      "chrome",
+      "Code",
+      "Cursor",
+      "devenv"
+    ]
+  }
+]

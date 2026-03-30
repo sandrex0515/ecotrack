@@ -1,128 +1,193 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Net.Http;
-using System.Text.Json;
 using System.Threading.Tasks;
 using System.Windows;
-using LiveCharts;
-using LiveCharts.Wpf;
 
 namespace PowerUsageTrayApp
 {
     public partial class HistoryWindow : Window
     {
-        private string ApiUrl = $"https://udieu1gatf.execute-api.ap-southeast-1.amazonaws.com/{Environment.UserName}";
-
-        public ChartValues<double> ChargingValues { get; set; }
-        public ChartValues<double> WastedValues { get; set; }
-        public ChartValues<double> CarbonWastedValues { get; set; }
-        public ChartValues<double> CarbonChargingValues { get; set; }
-        public List<string> XLabels { get; set; }
-
+        // Constants for energy calculations
+        // Average desktop PC idle power consumption: ~50-100W
+        // Average background app power usage: ~5-15W per app
+        private const double AverageBackgroundAppPowerWatts = 10.0; // Watts per background app
+        private const double AverageCarbonIntensityKgPerKwh = 0.42; // Average global carbon intensity (~420g CO2/kWh)
+        
         public HistoryWindow()
         {
             InitializeComponent();
-            _ = LoadGraphDataAsync(); // Fire & forget async load
+            _ = LoadStatisticsAsync();
         }
 
-        private async Task LoadGraphDataAsync()
+        private void DisplayEnergySavings()
         {
-            try
+            var (savedEnergy, savedCarbon, closedApps, savingsSessions) = EnergySavingsStorage.GetTotalSavings();
+            EnergySavedText.Text = FormatEnergy(savedEnergy);
+            CarbonSavedText.Text = FormatCarbon(savedCarbon);
+            
+            if (savingsSessions == 0)
             {
-                var rawData = await FetchDataFromApi();
-                if (rawData.Count == 0) return;
-
-                // Convert and Group by Date
-                var groupedData = rawData
-                    .Select(d => new
-                    {
-                        Date = DateTime.ParseExact(d.Timestamp, "yyyy-MM-dd HH:mm:ss", null).Date,
-                        d.ChargingEnergy,
-                        d.WastedEnergy,
-                        d.CarbonEmissionFromWastedEnergy,
-                        d.CarbonEmissionFromCharging
-                    })
-                    .GroupBy(d => d.Date)
-                    .Select(g => new
-                    {
-                        Date = g.Key,
-                        TotalChargingEnergy = g.Sum(d => d.ChargingEnergy),
-                        TotalWastedEnergy = g.Sum(d => d.WastedEnergy),
-                        TotalCarbonWasted = g.Sum(d => d.CarbonEmissionFromWastedEnergy),
-                        TotalCarbonCharging = g.Sum(d => d.CarbonEmissionFromCharging)
-                    })
-                    .OrderBy(g => g.Date)
-                    .ToList();
-
-                // Prepare Data for Graph
-                XLabels = groupedData.Select(g => g.Date.ToShortDateString()).ToList();
-                ChargingValues = new ChartValues<double>(groupedData.Select(g => Math.Round(g.TotalChargingEnergy, 2)));
-                WastedValues = new ChartValues<double>(groupedData.Select(g => Math.Round(g.TotalWastedEnergy, 2)));
-                CarbonWastedValues = new ChartValues<double>(groupedData.Select(g => Math.Round(g.TotalCarbonWasted, 2)));
-                CarbonChargingValues = new ChartValues<double>(groupedData.Select(g => Math.Round(g.TotalCarbonCharging, 2)));
-
-                // Generate Report for Wasted Energy
-                double totalWastedEnergy = groupedData.Sum(g => g.TotalWastedEnergy);
-                double totalChargingEnergy = groupedData.Sum(g => g.TotalChargingEnergy);
-                string reportMessage = GetReport(totalWastedEnergy, totalChargingEnergy);
-
-                // Display the Report
-                ReportText.Text = reportMessage;
-
-                // Bind Data to UI
-                DataContext = this;
-            }
-            catch (Exception ex)
-            {
-                System.Windows.MessageBox.Show($"Error loading data: {ex.Message}", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
-            }
-        }
-
-        private string GetReport(double totalWastedEnergy, double totalChargingEnergy)
-        {
-
-            if (totalWastedEnergy < 2)
-            {
-                return $"Your wasted energy is relatively low ({totalWastedEnergy:F2} kW). Keep unplugging the laptop charger when fully charged to save energy and reduce CO2";
-            }
-            else if (totalWastedEnergy < 5)
-            {
-                return $"Your wasted energy is moderate ({totalWastedEnergy:F2} kW). Consider unplugging the laptop charger to save energy and reduce CO2.";
+                SavingsDetailText.Text = "Click 'Save Energy' to close idle apps and track your savings!";
             }
             else
             {
-                return $"Your wasted energy is high ({totalWastedEnergy:F2} kW). It's a good idea to unplug the laptop charger to save energy and reduce CO2";
+                int avgAppsPerSession = closedApps / savingsSessions;
+                SavingsDetailText.Text = $"{closedApps} apps closed in {savingsSessions} session(s) · avg {avgAppsPerSession} apps/session";
             }
         }
 
-        private async Task<List<DeviceData>> FetchDataFromApi()
+        private Task LoadStatisticsAsync()
         {
-            using var client = new HttpClient();
-            var response = await client.GetStringAsync(ApiUrl);
+            try
+            {
+                List<IdleScanRecord> raw = IdleScanHistoryStorage.LoadAll();
+                
+                // Always display energy savings first
+                DisplayEnergySavings();
+                
+                if (raw.Count == 0)
+                {
+                    TotalIdleTimeText.Text = "0h 0m";
+                    IdleTimeDetailText.Text = "No scans recorded yet";
+                    WastedEnergyText.Text = "0 Wh";
+                    EnergyDetailText.Text = "Start using the app to track statistics";
+                    CarbonFootprintText.Text = "0 g";
+                    CarbonDetailText.Text = "No data available";
+                    TotalScansText.Text = "0";
+                    TotalWarningsText.Text = "0";
+                    DateRangeText.Text = "No data available";
+                    return Task.CompletedTask;
+                }
 
-            var result = JsonSerializer.Deserialize<ApiResponse>(response, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
-            return result?.DeviceData ?? new List<DeviceData>();
+                // Calculate total idle time
+                int totalIdleMinutes = raw.Sum(r => r.UserIdleMinutes);
+                TimeSpan totalIdleTime = TimeSpan.FromMinutes(totalIdleMinutes);
+                TotalIdleTimeText.Text = FormatTotalTime(totalIdleTime);
+                
+                // Calculate date range
+                var earliestDate = raw.Min(r => r.Timestamp);
+                var latestDate = raw.Max(r => r.Timestamp);
+                if (earliestDate.Date == latestDate.Date)
+                {
+                    DateRangeText.Text = $"Data from {earliestDate:MMMM d, yyyy}";
+                }
+                else
+                {
+                    DateRangeText.Text = $"Data from {earliestDate:MMM d} - {latestDate:MMM d, yyyy}";
+                }
+
+                // Count total apps across all scans
+                int totalAppsCount = raw.Sum(r => r.Apps.Count);
+                
+                // Calculate total scan count and warnings
+                int totalScans = raw.Count;
+                int totalWarnings = raw.Count(r => r.WarningShown);
+                
+                TotalScansText.Text = totalScans.ToString();
+                TotalWarningsText.Text = totalWarnings.ToString();
+
+                // Calculate wasted energy
+                // Energy = Power (W) × Time (h) = Watt-hours
+                // Each app uses AverageBackgroundAppPowerWatts for each scan interval (1 hour)
+                // But we can be more accurate: estimate based on idle time percentage
+                double totalHoursWithBackgroundApps = 0;
+                foreach (var record in raw)
+                {
+                    if (record.Apps.Count > 0)
+                    {
+                        // For each scan, assume the apps were running for ~1 hour before the scan
+                        // and the user was idle for part of that time
+                        double idleHours = record.UserIdleMinutes / 60.0;
+                        double appHours = Math.Max(0.5, idleHours); // At least 30 min of background activity
+                        totalHoursWithBackgroundApps += appHours * record.Apps.Count;
+                    }
+                }
+                
+                double wastedWattHours = totalHoursWithBackgroundApps * AverageBackgroundAppPowerWatts;
+                double wastedKilowattHours = wastedWattHours / 1000.0;
+                
+                WastedEnergyText.Text = FormatEnergy(wastedWattHours);
+                EnergyDetailText.Text = $"{totalAppsCount} app detections across {totalScans} scans";
+
+                // Calculate carbon footprint
+                // CO2 = Energy (kWh) × Carbon Intensity (kg CO2/kWh)
+                double carbonKg = wastedKilowattHours * AverageCarbonIntensityKgPerKwh;
+                double carbonGrams = carbonKg * 1000;
+                
+                CarbonFootprintText.Text = FormatCarbon(carbonGrams);
+                CarbonDetailText.Text = $"Based on average carbon intensity of {AverageCarbonIntensityKgPerKwh * 1000:F0}g CO₂/kWh";
+
+                // Idle time details
+                int scanDays = (latestDate.Date - earliestDate.Date).Days + 1;
+                double avgIdlePerDay = totalIdleMinutes / (double)Math.Max(1, scanDays);
+                double avgIdlePerScan = totalIdleMinutes / (double)totalScans;
+                IdleTimeDetailText.Text = $"Averaged {avgIdlePerDay / 60:F1}h/day · {avgIdlePerScan:F0}m per scan across {scanDays} day(s)";
+            }
+            catch (Exception ex)
+            {
+                System.Windows.MessageBox.Show($"Error loading statistics: {ex.Message}", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+
+            return Task.CompletedTask;
+        }
+
+        private string FormatTotalTime(TimeSpan time)
+        {
+            if (time.TotalDays >= 1)
+            {
+                return $"{(int)time.TotalDays}d {time.Hours}h";
+            }
+            else if (time.TotalHours >= 1)
+            {
+                return $"{(int)time.TotalHours}h {time.Minutes}m";
+            }
+            else if (time.TotalMinutes >= 1)
+            {
+                return $"{(int)time.TotalMinutes}m {time.Seconds}s";
+            }
+            else
+            {
+                return $"{(int)time.TotalSeconds}s";
+            }
+        }
+
+        private string FormatEnergy(double wattHours)
+        {
+            if (wattHours >= 1000)
+            {
+                return $"{wattHours / 1000:F2} kWh";
+            }
+            else if (wattHours >= 1)
+            {
+                return $"{wattHours:F1} Wh";
+            }
+            else
+            {
+                return $"{wattHours * 1000:F0} mWh";
+            }
+        }
+
+        private string FormatCarbon(double grams)
+        {
+            if (grams >= 1000)
+            {
+                return $"{grams / 1000:F2} kg";
+            }
+            else if (grams >= 1)
+            {
+                return $"{grams:F1} g";
+            }
+            else
+            {
+                return $"{grams * 1000:F0} mg";
+            }
         }
 
         private void ClearHistory_Click(object sender, RoutedEventArgs e)
         {
-            DataStorage.ClearHistory();
-            _ = LoadGraphDataAsync(); // Refresh UI
+            IdleScanHistoryStorage.ClearHistory();
+            _ = LoadStatisticsAsync();
         }
-    }
-
-    public class ApiResponse
-    {
-        public List<DeviceData> DeviceData { get; set; }
-    }
-
-    public class DeviceData
-    {
-        public double CarbonEmissionFromWastedEnergy { get; set; }
-        public double CarbonEmissionFromCharging { get; set; }
-        public double ChargingEnergy { get; set; }
-        public string Timestamp { get; set; } // Keep as string for manual parsing
-        public double WastedEnergy { get; set; }
     }
 }

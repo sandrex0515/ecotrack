@@ -1,4 +1,68 @@
-﻿<Application x:Class="PowerUsageTrayApp.App"
+<Application x:Class="PowerUsageTrayApp.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Application.Resources>
+        <!-- Eco palette: forest greens, sage, warm neutrals -->
+        <Color x:Key="Eco.DeepForest.Color">#FF1B4332</Color>
+        <Color x:Key="Eco.Moss.Color">#FF2D6A4F</Color>
+        <Color x:Key="Eco.Leaf.Color">#FF4A9B63</Color>
+        <Color x:Key="Eco.Sage.Color">#FF6B9080</Color>
+        <Color x:Key="Eco.Mist.Color">#FFF4F9F6</Color>
+        <Color x:Key="Eco.Parchment.Color">#FFEEF6F0</Color>
+        <Color x:Key="Eco.Earth.Color">#FFB8860B</Color>
+        <Color x:Key="Eco.Terracotta.Color">#FFC67B5C</Color>
+
+        <SolidColorBrush x:Key="Eco.DeepForest" Color="{StaticResource Eco.DeepForest.Color}"/>
+        <SolidColorBrush x:Key="Eco.Moss" Color="{StaticResource Eco.Moss.Color}"/>
+        <SolidColorBrush x:Key="Eco.Leaf" Color="{StaticResource Eco.Leaf.Color}"/>
+        <SolidColorBrush x:Key="Eco.Sage" Color="{StaticResource Eco.Sage.Color}"/>
+        <SolidColorBrush x:Key="Eco.Mist" Color="{StaticResource Eco.Mist.Color}"/>
+        <SolidColorBrush x:Key="Eco.Parchment" Color="{StaticResource Eco.Parchment.Color}"/>
+
+        <LinearGradientBrush x:Key="Eco.CardSurface" StartPoint="0,0" EndPoint="0,1">
+            <GradientStop Color="#F9FDFB" Offset="0"/>
+            <GradientStop Color="#E8F2EC" Offset="1"/>
+        </LinearGradientBrush>
+
+        <LinearGradientBrush x:Key="Eco.PrimaryButton" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#FF3D8B5C" Offset="0"/>
+            <GradientStop Color="#FF2D6A4F" Offset="1"/>
+        </LinearGradientBrush>
+
+        <LinearGradientBrush x:Key="Eco.PrimaryButtonHover" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#FF4A9B63" Offset="0"/>
+            <GradientStop Color="#FF358256" Offset="1"/>
+        </LinearGradientBrush>
+
+        <Style x:Key="Eco.SecondaryButton" TargetType="Button">
+            <Setter Property="Foreground" Value="{StaticResource Eco.DeepForest}"/>
+            <Setter Property="Background" Value="#E8F2EC"/>
+            <Setter Property="BorderBrush" Value="#B8D4C4"/>
+            <Setter Property="BorderThickness" Value="1.5"/>
+            <Setter Property="Padding" Value="16,10"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="bd" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="12" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bd" Property="Background" Value="#D4E8DD"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="bd" Property="Background" Value="#C5DCCD"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Application.Resources>
 </Application>

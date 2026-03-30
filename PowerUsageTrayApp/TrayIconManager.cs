@@ -1,26 +1,22 @@
-﻿using System;
-using System.IO;
+using System;
+using System.Linq;
 using System.Windows.Forms;
 using System.Drawing;
 using System.Timers;
-using System.Net.Http;
-using System.Text;
-using System.Text.Json;
-using System.Threading.Tasks;
-using System.Management;
 
 namespace PowerUsageTrayApp
 {
     public static class TrayIconManager
     {
-        private static NotifyIcon trayIcon;
-        private static System.Timers.Timer switchIconTimer;
-        private static Icon normalIcon;
-        private static Icon warningIcon;
-        private static bool isWarningIcon = false;
-        private static readonly HttpClient httpClient = new HttpClient();
-        private static string lastRecordedDate = "";
-        private static readonly string dataFilePath = "lastRecordedDate.txt";
+        /// <summary>TESTING: 15 seconds. For production, set to 1 hour (e.g. TimeSpan.FromHours(1)).</summary>
+        private static readonly TimeSpan IdleCheckInterval = TimeSpan.FromSeconds(15);
+
+        private static NotifyIcon? trayIcon;
+        private static System.Timers.Timer? powerTrayTimer;
+        private static System.Timers.Timer? idleCheckTimer;
+        private static Icon? normalIcon;
+        private static Icon? warningIcon;
+        private static DateTime _lastIdleHistoryUtc = DateTime.MinValue;
 
         public static void InitializeTrayIcon()
         {
@@ -48,225 +44,133 @@ namespace PowerUsageTrayApp
                 }
             };
 
-            LoadLastRecordedDate();
+            powerTrayTimer = new System.Timers.Timer(15000);
+            powerTrayTimer.Elapsed += (_, _) => UpdatePowerTrayState();
+            powerTrayTimer.Start();
 
-            switchIconTimer = new System.Timers.Timer(30000);
-            switchIconTimer.Elapsed += SwitchIcon;
-            switchIconTimer.Start();
+            idleCheckTimer = new System.Timers.Timer(IdleCheckInterval.TotalMilliseconds);
+            idleCheckTimer.Elapsed += (_, _) => RunIdleAppCheck();
+            idleCheckTimer.Start();
+
+            UpdatePowerTrayState();
         }
 
-        public static void SwitchIcon(object sender, ElapsedEventArgs e)
+        /// <summary>
+        /// Hourly (and on startup): scan for background/idle applications and notify when appropriate.
+        /// </summary>
+        public static void RunIdleAppCheck()
         {
+            if (SnoozeState.IsSnoozed())
+            {
+                return;
+            }
 
-            double chargingEnergy;
-            double wastedEnergy;
+            IdleApplicationScanner.ScanResult scan = IdleApplicationScanner.Scan();
+            bool warn = IdleApplicationScanner.ShouldWarn(scan);
 
+            AppendIdleHistoryThrottled(
+                new IdleScanRecord
+                {
+                    Timestamp = DateTime.Now,
+                    UserIdleMinutes = (int)Math.Round(scan.UserIdleTime.TotalMinutes),
+                    Apps = scan.BackgroundApps.ToList(),
+                    WarningShown = warn
+                },
+                warn);
+
+            if (!warn)
+            {
+                return;
+            }
+
+            string intro =
+                "Warning: some applications are in the background or look unused and may waste energy. Consider closing what you don't need.";
+
+            string detail = scan.BackgroundApps.Count == 0
+                ? string.Empty
+                : string.Join(Environment.NewLine, scan.BackgroundApps.Take(12));
+            if (scan.BackgroundApps.Count > 12)
+            {
+                detail += Environment.NewLine + $"… and {scan.BackgroundApps.Count - 12} more (open the app for the full list).";
+            }
+
+            string balloon = $"{intro}{Environment.NewLine}{Environment.NewLine}{detail}";
+            if (balloon.Length > 1020)
+            {
+                balloon = balloon[..1017] + "…";
+            }
+
+            ShowWarningNotification(balloon);
+
+            System.Windows.Application.Current?.Dispatcher.Invoke(() =>
+            {
+                if (trayIcon != null && warningIcon != null && normalIcon != null)
+                {
+                    trayIcon.Icon = warningIcon;
+                }
+
+                App.OpenMainWindow(requiresSnoozeDismissal: true);
+            });
+        }
+
+        /// <summary>
+        /// With a 15s test interval, avoid flooding history unless there is a warning or a minute has passed.
+        /// </summary>
+        private static void AppendIdleHistoryThrottled(IdleScanRecord record, bool warn)
+        {
+            DateTime now = DateTime.UtcNow;
+            if (!warn && (now - _lastIdleHistoryUtc).TotalSeconds < 60)
+            {
+                return;
+            }
+
+            _lastIdleHistoryUtc = now;
+            IdleScanHistoryStorage.Append(record);
+        }
+
+        public static void UpdatePowerTrayState()
+        {
             PowerStatus powerStatus = SystemInformation.PowerStatus;
             bool isPluggedIn = powerStatus.PowerLineStatus == PowerLineStatus.Online;
             bool isFullyCharged = powerStatus.BatteryChargeStatus.HasFlag(BatteryChargeStatus.High);
-            bool hasBattery = powerStatus.BatteryChargeStatus.HasFlag(BatteryChargeStatus.NoSystemBattery);
+            bool hasBattery = !powerStatus.BatteryChargeStatus.HasFlag(BatteryChargeStatus.NoSystemBattery);
 
-            if (hasBattery && isFullyCharged && isPluggedIn)
+            System.Windows.Application.Current?.Dispatcher.Invoke(() =>
             {
-                chargingEnergy = GetChargingEnergy();
-                wastedEnergy = GetWastedEnergy();
-            }
-            else
-            {
-                chargingEnergy = EstimatePCPowerUsage();
-                wastedEnergy = EstimatePCIdleWastedEnergy();
-            }
+                if (trayIcon == null || normalIcon == null || warningIcon == null)
+                {
+                    return;
+                }
 
-            string timestamp = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
-            string currentDate = DateTime.Now.ToString("yyyy-MM-dd");
-            double carbonEmissionFromCharging = chargingEnergy * 0.92;
-            double carbonEmissionFromWastedEnergy = wastedEnergy * 0.92;
-            string deviceName = GetDeviceName();
-            string userId = Environment.UserName;
-
-            if (currentDate == lastRecordedDate)
-            {
-                UpdateData(timestamp, chargingEnergy, wastedEnergy, carbonEmissionFromCharging, carbonEmissionFromWastedEnergy, userId);
-            }
-            else
-            {
-                WriteData(deviceName, userId, timestamp, chargingEnergy, wastedEnergy, carbonEmissionFromCharging, carbonEmissionFromWastedEnergy);
-                SaveLastRecordedDate(currentDate);
-            }
-
-            System.Windows.Application.Current.Dispatcher.Invoke(() =>
-            {
                 if (hasBattery && isFullyCharged && isPluggedIn)
                 {
-                    trayIcon.Icon = warningIcon; // Show warning icon if still charging at 100%
+                    trayIcon.Icon = warningIcon;
                     App.OpenMainWindow();
                 }
                 else
                 {
-                    trayIcon.Icon = normalIcon; // Reset when unplugged or not fully charged
+                    trayIcon.Icon = normalIcon;
                     App.HideMainWindow();
                 }
             });
-
         }
 
-        private static double EstimatePCPowerUsage()
-        {
-            double pcPowerConsumptionWatts = 100; // Average desktop PC power draw in watts
-            double uptimeHours = GetSystemUptimeHours();
-            return uptimeHours * (pcPowerConsumptionWatts / 1000); // Convert to kWh
-        }
-
-        private static double EstimatePCIdleWastedEnergy()
-        {
-            double idlePowerLossFactor = 0.05; // 5% idle power waste
-            return EstimatePCPowerUsage() * idlePowerLossFactor;
-        }
-
-        private static double GetSystemUptimeHours()
-        {
-            try
-            {
-                using (ManagementObjectSearcher searcher = new ManagementObjectSearcher("SELECT SystemUpTime FROM Win32_PerfFormattedData_PerfOS_System"))
-                {
-                    foreach (ManagementObject obj in searcher.Get())
-                    {
-                        return Convert.ToDouble(obj["SystemUpTime"]) / 3600; // Convert seconds to hours
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"Error getting system uptime: {ex.Message}");
-            }
-            return 0;
-        }
-
-        private static async void WriteData(string deviceName, string userId, string timestamp, double chargingEnergy, double wastedEnergy, double carbonEmissionFromCharging, double carbonEmissionFromWastedEnergy)
-        {
-            var requestBody = new
-            {
-                device = deviceName,
-                id = userId,
-                deviceData = new[]
-                {
-                    new
-                    {
-                        timestamp,
-                        chargingEnergy,
-                        wastedEnergy,
-                        carbonEmissionFromWastedEnergy,
-                        carbonEmissionFromCharging
-                    }
-                }
-            };
-
-            string json = JsonSerializer.Serialize(requestBody);
-            HttpContent content = new StringContent(json, Encoding.UTF8, "application/json");
-
-            try
-            {
-                HttpResponseMessage response = await httpClient.PostAsync("https://udieu1gatf.execute-api.ap-southeast-1.amazonaws.com/log-battery-charge-time", content);
-                if (response.IsSuccessStatusCode)
-                {
-                    Console.WriteLine("Data posted successfully.");
-                }
-                else
-                {
-                    Console.WriteLine($"Failed to post data: {response.StatusCode}");
-                }
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"Error sending POST data: {ex.Message}");
-            }
-        }
-
-        private static async void UpdateData(string timestamp, double chargingEnergy, double wastedEnergy, double carbonEmissionFromCharging, double carbonEmissionFromWastedEnergy, string userId)
-        {
-            var requestBody = new
-            {
-                timestamp,
-                chargingEnergy,
-                wastedEnergy,
-                carbonEmissionFromWastedEnergy,
-                carbonEmissionFromCharging
-            };
-
-            string json = JsonSerializer.Serialize(requestBody);
-            HttpContent content = new StringContent(json, Encoding.UTF8, "application/json");
-
-            try
-            {
-                HttpResponseMessage response = await httpClient.PatchAsync($"https://udieu1gatf.execute-api.ap-southeast-1.amazonaws.com/{userId}", content);
-                if (response.IsSuccessStatusCode)
-                {
-                    Console.WriteLine("Data patched successfully.");
-                }
-                else
-                {
-                    Console.WriteLine($"Failed to patch data: {response.StatusCode}");
-                }
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"Error sending PATCH data: {ex.Message}");
-            }
-        }
-
-        private static string GetDeviceName()
-        {
-            try
-            {
-                using (ManagementObjectSearcher searcher = new ManagementObjectSearcher("SELECT * FROM Win32_ComputerSystem"))
-                {
-                    foreach (ManagementObject obj in searcher.Get())
-                    {
-                        return obj["Name"].ToString();
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"Error getting device name: {ex.Message}");
-            }
-            return "UnknownDevice";
-        }
-
-        private static double GetChargingEnergy() => 0.2;
-        private static double GetWastedEnergy() => 0.1;
-
-        public static void ShowNotification(string title, string message)
+        public static void ShowNotification(string message)
         {
             trayIcon?.ShowBalloonTip(5000, "EcoFootprint Desk", message, ToolTipIcon.Info);
         }
 
-        private static void LoadLastRecordedDate()
+        public static void ShowWarningNotification(string message)
         {
-            if (File.Exists(dataFilePath))
-            {
-                try
-                {
-                    lastRecordedDate = File.ReadAllText(dataFilePath);
-                }
-                catch (Exception ex)
-                {
-                    Console.WriteLine($"Error reading last recorded date: {ex.Message}");
-                }
-            }
+            trayIcon?.ShowBalloonTip(10000, "Idle apps — energy warning", message, ToolTipIcon.Warning);
         }
 
-        private static void SaveLastRecordedDate(string date)
+        /// <summary>
+        /// Refreshes main window content from a fresh local scan (no network).
+        /// </summary>
+        public static IdleApplicationScanner.ScanResult GetLatestScanForDisplay()
         {
-            try
-            {
-                File.WriteAllText(dataFilePath, date);
-                lastRecordedDate = date;
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"Error saving last recorded date: {ex.Message}");
-            }
+            return IdleApplicationScanner.Scan();
         }
     }
 }

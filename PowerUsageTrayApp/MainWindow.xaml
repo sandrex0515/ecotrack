@@ -1,129 +1,298 @@
-﻿<Window x:Class="PowerUsageTrayApp.MainWindow"
+<Window x:Class="PowerUsageTrayApp.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Power Usage Warning" Height="450" Width="390"
-        WindowStartupLocation="Manual" 
-        WindowStyle="None" Topmost="True" Loaded="Window_Loaded">
+        Title="EcoFootprint · Idle apps" Height="580" Width="404"
+        Closing="MainWindow_OnClosing"
+        WindowStartupLocation="Manual"
+        WindowStyle="None" Topmost="True" Loaded="Window_Loaded"
+        ResizeMode="NoResize" SnapsToDevicePixels="True"
+        xmlns:local="clr-namespace:PowerUsageTrayApp">
 
-    <Grid Margin="-17,0,0,0">
+    <Window.Resources>
+        <DataTemplate x:Key="IdleAppRowTemplate" DataType="{x:Type local:IdleAppListItem}">
+            <Border Margin="0,0,0,8" Padding="12,10" CornerRadius="12"
+                    BorderBrush="#C5E0D0" BorderThickness="1" SnapsToDevicePixels="True">
+                <Border.Background>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                        <GradientStop Color="#F7FCF9" Offset="0"/>
+                        <GradientStop Color="#ECF5EF" Offset="1"/>
+                    </LinearGradientBrush>
+                </Border.Background>
+                <Border.Effect>
+                    <DropShadowEffect Color="#1B4332" BlurRadius="6" ShadowDepth="1" Opacity="0.08" Direction="270"/>
+                </Border.Effect>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <!-- Index badge -->
+                    <Border Grid.Column="0" Width="32" Height="32" CornerRadius="16" VerticalAlignment="Top" Margin="0,2,12,0"
+                            Background="#E0F0E6" BorderBrush="#B8D4C4" BorderThickness="1">
+                        <TextBlock Text="{Binding Index}" FontSize="13" FontWeight="SemiBold"
+                                   Foreground="#2D6A4F" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding ProcessName}" FontSize="14" FontWeight="SemiBold"
+                                   Foreground="#1B4332" TextTrimming="CharacterEllipsis"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                            <TextBlock FontSize="12" Foreground="#5A7568" TextWrapping="Wrap" LineHeight="17"
+                                       Text="{Binding WindowTitle}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding WindowTitle}" Value="">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                            <TextBlock Text=" · " Foreground="#5A7568" FontSize="12" VerticalAlignment="Center">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IdleTimeDisplay}" Value="">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                            <TextBlock Text="{Binding IdleTimeDisplay}" FontSize="12" Foreground="#4A9B63" 
+                                       FontWeight="Medium" VerticalAlignment="Center" ToolTip="Time since last user input"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </DataTemplate>
 
-        <!-- Background with Dark Overlay -->
+        <!-- Compact snooze chips (small footprint) -->
+        <Style x:Key="SnoozeChip" TargetType="Button" BasedOn="{StaticResource Eco.SecondaryButton}">
+            <Setter Property="Padding" Value="10,3"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="MinWidth" Value="44"/>
+            <Setter Property="Height" Value="26"/>
+            <Setter Property="Margin" Value="2,0"/>
+        </Style>
+    </Window.Resources>
+
+    <Grid>
+        <!-- Background: photo + readable eco gradient veil -->
         <Grid>
             <Image Source="pack://application:,,,/PowerUsageTrayApp;component/Resources/tree_image.png"
-                   Stretch="UniformToFill" Panel.ZIndex="-2" />
-            <Rectangle Fill="#66000000" Panel.ZIndex="-1"/>
-            <!-- Darker overlay for better contrast -->
+                   Stretch="UniformToFill" Panel.ZIndex="0"/>
+            <Rectangle Panel.ZIndex="1">
+                <Rectangle.Fill>
+                    <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
+                        <GradientStop Color="#CC1B4332" Offset="0"/>
+                        <GradientStop Color="#992D5A45" Offset="0.45"/>
+                        <GradientStop Color="#661B4332" Offset="1"/>
+                    </LinearGradientBrush>
+                </Rectangle.Fill>
+            </Rectangle>
         </Grid>
 
-        <!-- Falling Leaves Animation -->
-        <Canvas x:Name="LeafCanvas" Background="Transparent" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
-            <Image x:Name="Leaf1" Source="pack://application:,,,/Resources/leaf.png" Width="35" Height="35" Opacity="0.9"/>
-            <Image x:Name="Leaf2" Source="pack://application:,,,/Resources/leaf.png" Width="28" Height="28" Opacity="0.75"/>
-            <Image x:Name="Leaf3" Source="pack://application:,,,/Resources/leaf.png" Width="22" Height="22" Opacity="0.6"/>
+        <!-- Floating leaves -->
+        <Canvas x:Name="LeafCanvas" Background="Transparent" Panel.ZIndex="2">
+            <Image x:Name="Leaf1" Source="pack://application:,,,/Resources/leaf.png" Width="32" Height="32" Opacity="0.85"/>
+            <Image x:Name="Leaf2" Source="pack://application:,,,/Resources/leaf.png" Width="26" Height="26" Opacity="0.7"/>
+            <Image x:Name="Leaf3" Source="pack://application:,,,/Resources/leaf.png" Width="20" Height="20" Opacity="0.55"/>
         </Canvas>
 
-        <!-- Main Content -->
-        <Border CornerRadius="15" Padding="15" BorderBrush="Transparent" BorderThickness="1" Margin="10,-10,3,10">
-            <StackPanel Orientation="Vertical" HorizontalAlignment="Center" VerticalAlignment="Center" Height="412" Width="431">
+        <!-- Main card -->
+        <Border Margin="18" Panel.ZIndex="3" VerticalAlignment="Stretch" HorizontalAlignment="Stretch"
+                CornerRadius="22" ClipToBounds="True">
+            <Border.Background>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                    <GradientStop Color="#F2FBF8" Offset="0"/>
+                    <GradientStop Color="#E2EEE7" Offset="1"/>
+                </LinearGradientBrush>
+            </Border.Background>
+            <Border.BorderBrush>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                    <GradientStop Color="#C5E0D0" Offset="0"/>
+                    <GradientStop Color="#9BC4A8" Offset="1"/>
+                </LinearGradientBrush>
+            </Border.BorderBrush>
+            <Border.BorderThickness>1.5</Border.BorderThickness>
+            <Border.Effect>
+                <DropShadowEffect Color="#1B4332" BlurRadius="28" ShadowDepth="4" Opacity="0.22" Direction="270"/>
+            </Border.Effect>
 
-                <!-- Title -->
-                <TextBlock Text="⚡ Unplug Your Charger to Save Energy!" 
-                           TextWrapping="Wrap" FontSize="20" FontWeight="Bold" Foreground="#FAFAFA"
-                           HorizontalAlignment="Center" TextAlignment="Center" Margin="10" Width="294" />
-                <!-- Effect="{DynamicResource GlowEffect}" 
-                           />
-                    -->
+            <Grid Margin="20,18,20,16">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
 
-                <!-- Information -->
-                <TextBlock Text="Leaving your charger plugged in wastes energy and contributes to unnecessary CO₂ emissions." 
-                           TextWrapping="Wrap" FontSize="16" FontWeight="SemiBold" Foreground="#FAFAFA"
-                           HorizontalAlignment="Center" TextAlignment="Center" Margin="5" Width="348"/>
+                <!-- Draggable header -->
+                <Border Grid.Row="0" Background="Transparent" Padding="0,0,0,12"
+                        MouseLeftButtonDown="DragChrome_MouseLeftButtonDown" Cursor="SizeAll">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,6">
+                            <Ellipse Width="8" Height="8" Fill="#4A9B63" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                            <TextBlock Text="EcoFootprint Desk" FontSize="11" FontWeight="SemiBold"
+                                       Foreground="#6B9080"/>
+                        </StackPanel>
+                        <TextBlock Text="Gentle energy nudge" FontSize="22" FontWeight="SemiBold"
+                                   Foreground="#1B4332" TextAlignment="Center" TextWrapping="Wrap"/>
+                        <TextBlock Text="Background apps still draw power" FontSize="13"
+                                   Foreground="#4A6B5A" TextAlignment="Center" Margin="0,6,0,0" Opacity="0.9"/>
+                    </StackPanel>
+                </Border>
 
-                <!-- Dynamic Data -->
-                <TextBlock x:Name="PowerConsumptionText" Text="🔋 Energy Used: Calculating..." 
-                           FontSize="15" FontWeight="SemiBold" Foreground="#FAFAFA" HorizontalAlignment="Center" Margin="5"/>
-                <TextBlock x:Name="CarbonEmissionText" Text="🌍 CO₂ Emissions: Calculating..." 
-                           FontSize="15" FontWeight="SemiBold" Foreground="#FAFAFA" HorizontalAlignment="Center" Margin="5"/>
-                <TextBlock x:Name="WastedEnergyText" Text="⚠️ Wasted Energy: Calculating..." 
-                           FontSize="15" FontWeight="SemiBold" Foreground="#FAFAFA" HorizontalAlignment="Center" Margin="5"/>
-                <TextBlock x:Name="CarbonEmissionFromWastedEnergyText" Text="🌱 Environmental Impact: Calculating..." 
-                           FontSize="15" FontWeight="SemiBold" Foreground="#FAFAFA" HorizontalAlignment="Center" Margin="5"/>
+                <Border Grid.Row="1" CornerRadius="14" Margin="0,4,0,8" Padding="14,12"
+                        BorderBrush="#C8E0D4" BorderThickness="1">
+                    <Border.Background>
+                        <SolidColorBrush Color="White" Opacity="0.72"/>
+                    </Border.Background>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" MaxHeight="240">
+                        <StackPanel>
+                            <TextBlock x:Name="IdleSummaryText" Text="Checking your session…"
+                                       TextWrapping="Wrap" FontSize="14" FontWeight="Medium" LineHeight="22"
+                                       Foreground="#2D4A3E" Margin="0,0,0,14"/>
 
-                <!-- Real-world comparisons -->
-                <TextBlock Text="This waste equals:" 
-                           FontSize="16" FontWeight="Bold" Foreground="#FAFAFA"
-                           HorizontalAlignment="Center" Margin="10,15,10,5"/>
+                            <!-- Section label + list / empty state -->
+                            <StackPanel x:Name="AppsListSection" Visibility="Visible">
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                                    <Border Width="4" Height="18" CornerRadius="2" VerticalAlignment="Center" Margin="0,0,10,0">
+                                        <Border.Background>
+                                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                                <GradientStop Color="#4A9B63" Offset="0"/>
+                                                <GradientStop Color="#2D6A4F" Offset="1"/>
+                                            </LinearGradientBrush>
+                                        </Border.Background>
+                                    </Border>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock x:Name="AppsSectionTitle" Text="Background apps"
+                                                   FontSize="13" FontWeight="SemiBold" Foreground="#1B4332"/>
+                                        <TextBlock x:Name="AppsSectionSubtitle" Text=""
+                                                   FontSize="11" Foreground="#6B9080" Margin="0,2,0,0" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                </StackPanel>
 
-                <TextBlock x:Name="CarbonEmissionCarEquivalent" Text="🚗 Emissions from driving X km" 
-                           FontSize="15" FontWeight="SemiBold" Foreground="#FAFAFA" HorizontalAlignment="Center" Margin="5"/>
-                <TextBlock x:Name="CarbonEmissionSmartphoneEquivalent" Text="📱 Charging X smartphones" 
-                           FontSize="15" FontWeight="SemiBold" Foreground="#FAFAFA" HorizontalAlignment="Center" Margin="5"/>
-                <TextBlock x:Name="CarbonEmissionLightBulbEquivalent" Text="💡 Powering a light bulb for X hours" 
-                           FontSize="15" FontWeight="SemiBold" Foreground="#FAFAFA" HorizontalAlignment="Center" Margin="5"/>
-                <Button Content="📊 Learn More About Your Power Usage"
-                        Width="324" Height="40" 
-                        FontSize="15" FontWeight="Bold" Foreground="White"
-                        BorderThickness="0"
-                        Click="MoreInfoButton_Click" RenderTransformOrigin="0.5,0.5">
-                    <Button.RenderTransform>
-                        <TransformGroup>
-                            <ScaleTransform/>
-                            <SkewTransform AngleY="0.69"/>
-                            <RotateTransform Angle="-0.653"/>
-                            <TranslateTransform Y="1.686"/>
-                        </TransformGroup>
-                    </Button.RenderTransform>
+                                <ItemsControl x:Name="IdleAppsList" ItemTemplate="{StaticResource IdleAppRowTemplate}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel/>
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                </ItemsControl>
+                            </StackPanel>
+
+                            <Border x:Name="EmptyAppsPanel" Visibility="Collapsed" Padding="16,20" CornerRadius="14"
+                                    BorderBrush="#C8E0D4" BorderThickness="1" Margin="0,4,0,0">
+                                <Border.Background>
+                                    <SolidColorBrush Color="#F0F7F3"/>
+                                </Border.Background>
+                                <StackPanel HorizontalAlignment="Center">
+                                    <TextBlock Text="&#x1F343;" FontSize="28" HorizontalAlignment="Center" Margin="0,0,0,8"/>
+                                    <TextBlock x:Name="EmptyAppsHeadline" Text="All clear"
+                                               FontSize="15" FontWeight="SemiBold" Foreground="#2D6A4F" TextAlignment="Center"/>
+                                    <TextBlock x:Name="EmptyAppsDetail" Text=""
+                                               FontSize="12" Foreground="#5A7568" TextAlignment="Center" TextWrapping="Wrap"
+                                               Margin="8,6,8,0" LineHeight="18"/>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Border>
+
+                <TextBlock Grid.Row="2" x:Name="TipFooterText" Text=""
+                           TextWrapping="Wrap" FontSize="12" Foreground="#5A7568"
+                           TextAlignment="Center" Margin="4,0,4,8" LineHeight="18"/>
+
+                <!-- Snooze: one compact row (idle warning only) -->
+                <StackPanel Grid.Row="3" x:Name="SnoozePanel" Visibility="Collapsed" Orientation="Horizontal"
+                            HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,2,0,8">
+                    <TextBlock Text="Snooze" FontSize="11" Foreground="#6B9080" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                    <Button Content="1m" ToolTip="Snooze 1 minute" Click="Snooze1Min_Click" Style="{StaticResource SnoozeChip}"/>
+                    <Button Content="5m" ToolTip="Snooze 5 minutes" Click="Snooze5Min_Click" Style="{StaticResource SnoozeChip}"/>
+                    <Button Content="1h" ToolTip="Snooze 1 hour" Click="Snooze1Hour_Click" Style="{StaticResource SnoozeChip}"/>
+                </StackPanel>
+
+                <StackPanel Grid.Row="4" x:Name="AfterMaxPanel" Visibility="Collapsed" Orientation="Horizontal"
+                            HorizontalAlignment="Center" Margin="0,0,0,8">
+                    <TextBlock Text="Time limit reached ·" FontSize="11" Foreground="#5A7568" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                    <Button Content="Close" Click="CloseAfterMax_Click" Style="{StaticResource SnoozeChip}" MinWidth="56"
+                            ToolTip="Dismiss this reminder"/>
+                </StackPanel>
+
+                <!-- Save Energy Button -->
+                <Button Grid.Row="5" x:Name="SaveEnergyButton" Content="🌱 Save Energy" Height="44"
+                        Click="SaveEnergy_Click" Visibility="Collapsed" Cursor="Hand" FontSize="14" FontWeight="SemiBold"
+                        Foreground="White" BorderThickness="0" Margin="0,4,0,8">
                     <Button.Background>
-                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                            <GradientStop Color="#4CAF50" Offset="0.0"/>
-                            <GradientStop Color="#66BB6A" Offset="1.0"/>
-                        </LinearGradientBrush>
+                        <SolidColorBrush Color="#4A9B63"/>
                     </Button.Background>
                     <Button.Style>
-                        <Style TargetType="{x:Type Button}">
+                        <Style TargetType="Button">
                             <Setter Property="Template">
                                 <Setter.Value>
-                                    <ControlTemplate TargetType="{x:Type Button}">
-                                        <Border Background="{TemplateBinding Background}" CornerRadius="10" Padding="10">
-                                            <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                                    <ControlTemplate TargetType="Button">
+                                        <Border x:Name="btnBd" Background="{TemplateBinding Background}"
+                                                CornerRadius="14" Padding="16,10">
+                                            <Border.Effect>
+                                                <DropShadowEffect Color="#2D6A4F" BlurRadius="12" ShadowDepth="2" Opacity="0.25"/>
+                                            </Border.Effect>
+                                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                         </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="btnBd" Property="Background" Value="#5AAF73"/>
+                                            </Trigger>
+                                            <Trigger Property="IsPressed" Value="True">
+                                                <Setter TargetName="btnBd" Property="Background" Value="#3D8A53"/>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
                                     </ControlTemplate>
                                 </Setter.Value>
                             </Setter>
-                            <Setter Property="Effect">
-                                <Setter.Value>
-                                    <DropShadowEffect Color="Black" BlurRadius="8" Opacity="0.5"/>
-                                </Setter.Value>
-                            </Setter>
-                            <Style.Triggers>
-                                <Trigger Property="IsMouseOver" Value="True">
-                                    <Setter Property="Background">
-                                        <Setter.Value>
-                                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                                <GradientStop Color="#66BB6A" Offset="0.0"/>
-                                                <GradientStop Color="#81C784" Offset="1.0"/>
-                                            </LinearGradientBrush>
-                                        </Setter.Value>
-                                    </Setter>
-                                </Trigger>
-                                <Trigger Property="IsPressed" Value="True">
-                                    <Setter Property="Background">
-                                        <Setter.Value>
-                                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                                <GradientStop Color="#388E3C" Offset="0.0"/>
-                                                <GradientStop Color="#2E7D32" Offset="1.0"/>
-                                            </LinearGradientBrush>
-                                        </Setter.Value>
-                                    </Setter>
-                                </Trigger>
-                            </Style.Triggers>
                         </Style>
                     </Button.Style>
                 </Button>
 
-                <!-- Button with Gradient -->
-
-            </StackPanel>
+                <Button Grid.Row="6" Content="View idle statistics" Height="44"
+                        Click="MoreInfoButton_Click" Cursor="Hand" FontSize="14" FontWeight="SemiBold"
+                        Foreground="White" BorderThickness="0">
+                    <Button.Background>
+                        <StaticResource ResourceKey="Eco.PrimaryButton"/>
+                    </Button.Background>
+                    <Button.Style>
+                        <Style TargetType="Button">
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="Button">
+                                        <Border x:Name="btnBd" Background="{TemplateBinding Background}"
+                                                CornerRadius="14" Padding="16,10">
+                                            <Border.Effect>
+                                                <DropShadowEffect Color="#2D6A4F" BlurRadius="12" ShadowDepth="2" Opacity="0.25"/>
+                                            </Border.Effect>
+                                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="btnBd" Property="Background" Value="{StaticResource Eco.PrimaryButtonHover}"/>
+                                            </Trigger>
+                                            <Trigger Property="IsPressed" Value="True">
+                                                <Setter TargetName="btnBd" Property="Background" Value="#246648"/>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
+                        </Style>
+                    </Button.Style>
+                </Button>
+            </Grid>
         </Border>
     </Grid>
 </Window>

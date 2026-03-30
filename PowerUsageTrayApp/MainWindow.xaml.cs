@@ -1,63 +1,120 @@
-﻿using System.Net.Http;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Text;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
-using System.Windows.Controls;
 using System.Windows.Threading;
-using Newtonsoft.Json.Linq;
-
 
 namespace PowerUsageTrayApp
 {
     public partial class MainWindow : Window
     {
-        private DispatcherTimer showTimer;
-        private DispatcherTimer hideTimer;
-        private bool isShowing = false;
-        private Random _random = new Random(); // ✅ Declare _random at the class level
+        private readonly DispatcherTimer showTimer;
+        private readonly DispatcherTimer hideTimer;
+        private DispatcherTimer? maxBlockTimer;
+        private readonly Random _random = new Random();
+
+        private bool _requiresSnoozeToDismiss;
+        private bool _maxBlockElapsed;
 
         public MainWindow()
         {
             InitializeComponent();
 
-            // Timer to show the window every 1 minute
             showTimer = new DispatcherTimer();
-            showTimer.Interval = TimeSpan.FromSeconds(35); // Show every 1 minute
-            showTimer.Tick += (s, e) => ShowWindow();
+            showTimer.Interval = TimeSpan.FromSeconds(35);
+            showTimer.Tick += (_, _) => ShowWindow();
 
-            // Timer to hide the window after 30 seconds
             hideTimer = new DispatcherTimer();
-            hideTimer.Interval = TimeSpan.FromSeconds(30); // Hide after 30 seconds
-            hideTimer.Tick += (s, e) => HideWindow();
+            hideTimer.Interval = TimeSpan.FromSeconds(30);
+            hideTimer.Tick += (_, _) => HideWindow();
 
-            showTimer.Start(); // Start the automatic popup behavior
+            showTimer.Start();
+        }
+
+        /// <summary>
+        /// Idle energy warning: user must snooze or wait for max display time before closing.
+        /// </summary>
+        public void BeginEnergyWarningPresentation()
+        {
+            _requiresSnoozeToDismiss = true;
+            _maxBlockElapsed = false;
+            SnoozePanel.Visibility = Visibility.Visible;
+            AfterMaxPanel.Visibility = Visibility.Collapsed;
+
+            showTimer.Stop();
+            hideTimer.Stop();
+
+            maxBlockTimer?.Stop();
+            maxBlockTimer = new DispatcherTimer { Interval = TimeSpan.FromHours(1) };
+            maxBlockTimer.Tick += MaxBlockTimer_OnTick;
+            maxBlockTimer.Start();
+
+            RefreshIdleContent();
+        }
+
+        private void MaxBlockTimer_OnTick(object? sender, EventArgs e)
+        {
+            maxBlockTimer?.Stop();
+            _maxBlockElapsed = true;
+            _requiresSnoozeToDismiss = false;
+            SnoozePanel.Visibility = Visibility.Collapsed;
+            AfterMaxPanel.Visibility = Visibility.Visible;
+            RefreshIdleContent();
+            showTimer.Start();
+        }
+
+        public bool CanAutoHide()
+        {
+            if (_requiresSnoozeToDismiss && !_maxBlockElapsed)
+            {
+                return false;
+            }
+
+            if (AfterMaxPanel.Visibility == Visibility.Visible)
+            {
+                return false;
+            }
+
+            return true;
         }
 
         private void Window_Loaded(object sender, RoutedEventArgs e)
         {
             PositionWindow();
-            LoadData();
-            // ✅ Use the correct WPF Image type
+            RefreshIdleContent();
             StartLeafAnimation(Leaf1, 0);
             StartLeafAnimation(Leaf2, 1);
             StartLeafAnimation(Leaf3, 2);
         }
 
+        private void MainWindow_OnClosing(object? sender, CancelEventArgs e)
+        {
+            if (_requiresSnoozeToDismiss && !_maxBlockElapsed)
+            {
+                e.Cancel = true;
+            }
+        }
+
         private void StartLeafAnimation(System.Windows.Controls.Image leaf, double delay)
         {
-            double startX = 250 + _random.Next(-10, 20); // ✅ Use _random now correctly defined
+            double startX = 250 + _random.Next(-10, 20);
 
-            // Falling animation (Y movement)
             var fallAnimation = new DoubleAnimation
             {
                 From = -50,
                 To = LeafCanvas.ActualHeight + 20,
-                Duration = TimeSpan.FromSeconds(5 + _random.NextDouble()), // ✅ Use _random
+                Duration = TimeSpan.FromSeconds(5 + _random.NextDouble()),
                 BeginTime = TimeSpan.FromSeconds(delay),
                 RepeatBehavior = RepeatBehavior.Forever
             };
 
-            // Swaying animation (X movement)
             var swayAnimation = new DoubleAnimationUsingKeyFrames
             {
                 Duration = TimeSpan.FromSeconds(5),
@@ -71,7 +128,6 @@ namespace PowerUsageTrayApp
             swayAnimation.KeyFrames.Add(new EasingDoubleKeyFrame(startX + 5, KeyTime.FromTimeSpan(TimeSpan.FromSeconds(4))));
             swayAnimation.KeyFrames.Add(new EasingDoubleKeyFrame(startX, KeyTime.FromTimeSpan(TimeSpan.FromSeconds(5))));
 
-            // Apply animations to transforms
             var transform = new TranslateTransform();
             leaf.RenderTransform = transform;
             transform.BeginAnimation(TranslateTransform.YProperty, fallAnimation);
@@ -80,25 +136,36 @@ namespace PowerUsageTrayApp
 
         private void PositionWindow()
         {
-            this.Left = SystemParameters.WorkArea.Right - this.Width - 20;
-            this.Top = SystemParameters.WorkArea.Bottom - this.Height - 20;
+            Left = SystemParameters.WorkArea.Right - Width - 20;
+            Top = SystemParameters.WorkArea.Bottom - Height - 20;
         }
 
         private void AnimateWindowIn()
         {
-            DoubleAnimation fadeIn = new DoubleAnimation(0, 1, TimeSpan.FromSeconds(0.5));
-            this.BeginAnimation(Window.OpacityProperty, fadeIn);
+            var fadeIn = new DoubleAnimation(0, 1, TimeSpan.FromSeconds(0.5));
+            BeginAnimation(OpacityProperty, fadeIn);
         }
 
         private void AnimateWindowOut()
         {
-            DoubleAnimation fadeOut = new DoubleAnimation(1, 0, TimeSpan.FromSeconds(0.5));
-            fadeOut.Completed += (s, e) =>
+            var fadeOut = new DoubleAnimation(1, 0, TimeSpan.FromSeconds(0.5));
+            fadeOut.Completed += (_, _) => { Hide(); };
+            BeginAnimation(OpacityProperty, fadeOut);
+        }
+
+        private void DragChrome_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            if (e.ChangedButton == MouseButton.Left)
             {
-                this.Hide();
-                isShowing = false;
-            };
-            this.BeginAnimation(Window.OpacityProperty, fadeOut);
+                try
+                {
+                    DragMove();
+                }
+                catch
+                {
+                    // ignored
+                }
+            }
         }
 
         private void MoreInfoButton_Click(object sender, RoutedEventArgs e)
@@ -106,59 +173,231 @@ namespace PowerUsageTrayApp
             App.OpenHistoryWindow();
         }
 
-        private async void LoadData()
+        private void Snooze1Min_Click(object sender, RoutedEventArgs e) => DismissWithSnooze(TimeSpan.FromMinutes(1));
+
+        private void Snooze5Min_Click(object sender, RoutedEventArgs e) => DismissWithSnooze(TimeSpan.FromMinutes(5));
+
+        private void Snooze1Hour_Click(object sender, RoutedEventArgs e) => DismissWithSnooze(TimeSpan.FromHours(1));
+
+        private void DismissWithSnooze(TimeSpan duration)
         {
-            string apiUrl = "https://udieu1gatf.execute-api.ap-southeast-1.amazonaws.com/sandrex";
-            HttpClient client = new HttpClient();
+            SnoozeState.Snooze(duration);
+            ClearBlockingUiAndRestartAmbientTimers();
+            AnimateWindowOut();
+        }
 
-            try
+        private void CloseAfterMax_Click(object sender, RoutedEventArgs e)
+        {
+            AfterMaxPanel.Visibility = Visibility.Collapsed;
+            _maxBlockElapsed = false;
+            ClearBlockingUiAndRestartAmbientTimers();
+            AnimateWindowOut();
+        }
+
+        private void ClearBlockingUiAndRestartAmbientTimers()
+        {
+            _requiresSnoozeToDismiss = false;
+            maxBlockTimer?.Stop();
+            maxBlockTimer = null;
+            SnoozePanel.Visibility = Visibility.Collapsed;
+            AfterMaxPanel.Visibility = Visibility.Collapsed;
+            showTimer.Interval = TimeSpan.FromSeconds(35);
+            hideTimer.Interval = TimeSpan.FromSeconds(30);
+            showTimer.Start();
+        }
+
+        private void RefreshIdleContent()
+        {
+            IdleApplicationScanner.ScanResult scan = TrayIconManager.GetLatestScanForDisplay();
+            bool warn = IdleApplicationScanner.ShouldWarn(scan);
+
+            IdleSummaryText.Text =
+                $"You have been inactive for about {Math.Max(1, (int)Math.Round(scan.UserIdleTime.TotalMinutes))} minute(s). " +
+                "Apps you are not actively using can still use CPU, memory, and power.";
+
+            if (scan.BackgroundApps.Count == 0)
             {
-                var response = await client.GetStringAsync(apiUrl);
-                var jsonData = JObject.Parse(response);
-                var deviceData = jsonData["deviceData"].ToList();
-
-                var currentDate = DateTime.Now.Date;
-
-                var todaysData = deviceData
-                    .Where(item => DateTime.Parse(item["timestamp"].ToString()).Date == currentDate)
-                    .ToList();
-
-                double totalChargingEnergy = todaysData.Sum(item => (double)item["chargingEnergy"]);
-                double totalCarbonEmissionFromCharging = todaysData.Sum(item => (double)item["carbonEmissionFromCharging"]);
-                double totalWastedEnergy = todaysData.Sum(item => (double)item["wastedEnergy"]);
-                double totalCarbonEmissionFromWastedEnergy = todaysData.Sum(item => (double)item["carbonEmissionFromWastedEnergy"]);
-
-                PowerConsumptionText.Text = $"Power Consumption: {totalChargingEnergy:F4} kWh";
-                CarbonEmissionText.Text = $"Carbon Emission: {totalCarbonEmissionFromCharging:F4} kg CO2";
-                WastedEnergyText.Text = $"Wasted Energy: {totalWastedEnergy:F4} kWh";
-                CarbonEmissionFromWastedEnergyText.Text = $"Carbon Emission from Wasted Energy: {totalCarbonEmissionFromWastedEnergy:F4} kg CO2";
-
-                // Convert carbon emissions to real-world equivalents
-                double carbonEmissionCarEquivalent = totalWastedEnergy + totalCarbonEmissionFromCharging * 4.1; // 1 kg CO2 = 4.1 miles of car driving
-                double carbonEmissionTreeEquivalent = totalWastedEnergy + totalCarbonEmissionFromCharging / 22; // 1 tree absorbs 22 kg CO2 per year
-                double carbonEmissionSmartphoneEquivalent = totalWastedEnergy + totalCarbonEmissionFromCharging * 10; // 1 smartphone charge ≈ 0.1 kg CO2
-                double carbonEmissionLightBulbEquivalent = totalWastedEnergy + totalCarbonEmissionFromCharging * 0.8; // 1 light bulb ≈ 0.08 kg CO2 per hour
-
-                CarbonEmissionCarEquivalent.Text = $"Equivalent to driving {carbonEmissionCarEquivalent:F1} km in your car.";
-                CarbonEmissionSmartphoneEquivalent.Text = $"Equivalent to charging your smartphone {carbonEmissionSmartphoneEquivalent:F1} times.";
-                CarbonEmissionLightBulbEquivalent.Text = $"Equivalent to using a light bulb for {carbonEmissionLightBulbEquivalent:F1} hours.";
+                AppsListSection.Visibility = Visibility.Collapsed;
+                EmptyAppsPanel.Visibility = Visibility.Visible;
+                EmptyAppsHeadline.Text = "All clear";
+                EmptyAppsDetail.Text =
+                    "No extra background windowed apps were detected. Fewer open windows usually means less wasted energy.";
+                SaveEnergyButton.Visibility = Visibility.Collapsed;
             }
-            catch (Exception ex)
+            else
             {
-                System.Windows.Forms.MessageBox.Show("Failed to fetch data: " + ex.Message);
+                AppsListSection.Visibility = Visibility.Visible;
+                EmptyAppsPanel.Visibility = Visibility.Collapsed;
+                SaveEnergyButton.Visibility = Visibility.Visible;
+
+                AppsSectionTitle.Text = warn ? "Worth a second look" : "In the background";
+                AppsSectionSubtitle.Text = warn
+                    ? "These windows are not in the foreground — they may still use CPU and power."
+                    : "Open apps you are not actively using. Closing what you do not need saves energy.";
+
+                List<IdleAppListItem> rows = scan.BackgroundApps
+                    .Select((line, i) => IdleAppListItem.FromScanLine(line, i + 1, scan.UserIdleTime))
+                    .ToList();
+                IdleAppsList.ItemsSource = rows;
+            }
+
+            if (_requiresSnoozeToDismiss && !_maxBlockElapsed)
+            {
+                TipFooterText.Text =
+                    "Pick a snooze duration below to dismiss this reminder. Alt+F4 and other close gestures are blocked for up to 1 hour.";
+            }
+            else if (AfterMaxPanel.Visibility == Visibility.Visible)
+            {
+                TipFooterText.Text = "Use Close window when you are done reading.";
+            }
+            else
+            {
+                TipFooterText.Text = warn
+                    ? "Closing unused apps saves power and reduces unnecessary work for your PC."
+                    : "We scan on an interval and will warn you when this looks wasteful (e.g. after a few minutes idle or several background apps).";
             }
         }
+
         private void ShowWindow()
         {
-            this.Show();
-            AnimateWindowIn();  // Optional: Add fade-in animation
-            hideTimer.Start();  // Start the hide timer
+            RefreshIdleContent();
+            Show();
+            AnimateWindowIn();
+            if (CanAutoHide())
+            {
+                hideTimer.Start();
+            }
         }
 
         private void HideWindow()
         {
-            AnimateWindowOut(); // Optional: Add fade-out animation
-            hideTimer.Stop();   // Stop the hide timer after hiding
+            if (!CanAutoHide())
+            {
+                return;
+            }
+
+            AnimateWindowOut();
+            hideTimer.Stop();
+        }
+
+        private void SaveEnergy_Click(object sender, RoutedEventArgs e)
+        {
+            IdleApplicationScanner.ScanResult scan = TrayIconManager.GetLatestScanForDisplay();
+            
+            if (scan.BackgroundApps.Count == 0)
+            {
+                // No apps to close
+                return;
+            }
+
+            // Close all idle background apps
+            List<string> closedApps = CloseIdleApps(scan.BackgroundApps.ToList());
+
+            if (closedApps.Count > 0)
+            {
+                // Record the energy savings
+                EnergySavingsStorage.RecordSavings(closedApps);
+
+                // Show confirmation
+                var (totalEnergy, totalCarbon, _, _) = EnergySavingsStorage.GetTotalSavings();
+                string energySaved = FormatEnergy(totalEnergy);
+                string carbonSaved = FormatCarbon(totalCarbon);
+                
+                System.Windows.MessageBox.Show(
+                    $"You closed {closedApps.Count} background app(s)!\n\n" +
+                    $"Estimated savings recorded:\n" +
+                    $"• Energy: {energySaved}\n" +
+                    $"• Carbon: {carbonSaved}\n\n" +
+                    $"View your total savings in 'View idle statistics'.",
+                    "Energy Saved!",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+
+                // Refresh the display
+                RefreshIdleContent();
+            }
+        }
+
+        private List<string> CloseIdleApps(List<string> appProcessNames)
+        {
+            var closedApps = new List<string>();
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            // Get the process names from the full labels (format: "ProcessName (title)")
+            foreach (var label in appProcessNames)
+            {
+                int open = label.IndexOf(" (", StringComparison.Ordinal);
+                string procName = open > 0 ? label[..open].Trim() : label.Trim();
+                
+                if (seen.Contains(procName))
+                {
+                    continue;
+                }
+                seen.Add(procName);
+
+                try
+                {
+                    var processes = Process.GetProcessesByName(procName);
+                    foreach (var proc in processes)
+                    {
+                        try
+                        {
+                            proc.CloseMainWindow();
+                            // Give it a moment to close gracefully
+                            if (!proc.HasExited)
+                            {
+                                proc.Kill(); // Force close if it doesn't respond
+                            }
+                            if (!closedApps.Contains(procName))
+                            {
+                                closedApps.Add(procName);
+                            }
+                        }
+                        catch
+                        {
+                            // Ignore processes we can't close
+                        }
+                    }
+                }
+                catch
+                {
+                    // Ignore processes we can't find
+                }
+            }
+
+            return closedApps;
+        }
+
+        private string FormatEnergy(double wattHours)
+        {
+            if (wattHours >= 1000)
+            {
+                return $"{wattHours / 1000:F2} kWh";
+            }
+            else if (wattHours >= 1)
+            {
+                return $"{wattHours:F1} Wh";
+            }
+            else
+            {
+                return $"{wattHours * 1000:F0} mWh";
+            }
+        }
+
+        private string FormatCarbon(double grams)
+        {
+            if (grams >= 1000)
+            {
+                return $"{grams / 1000:F2} kg";
+            }
+            else if (grams >= 1)
+            {
+                return $"{grams:F1} g";
+            }
+            else
+            {
+                return $"{grams * 1000:F0} mg";
+            }
         }
     }
 }
